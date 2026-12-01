@@ -7,11 +7,11 @@ export PATH
 bridge="$MODDIR/modules/tmp_bridge/bridge.sh"
 bridge_state="$MODDIR/modules/tmp_bridge/bind.state"
 # Same boot supervisor lock; no simultaneous renderer writers.
-exec 7> "$MODDIR/.daemon.lock" || exit 1
+exec 7<> "$MODDIR/.daemon.lock" || exit 1
 if command -v flock >/dev/null 2>&1; then
-    flock -n 7 || exit 0
+    flock -n 0 <&7 || exit 0
 elif [ -x /data/adb/magisk/busybox ]; then
-    /data/adb/magisk/busybox flock -n 7 || exit 0
+    /data/adb/magisk/busybox flock -n 0 <&7 || exit 0
 else
     echo 'flock unavailable; service not started.' >&2; exit 1
 fi

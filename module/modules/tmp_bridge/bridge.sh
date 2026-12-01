@@ -46,7 +46,9 @@ boot_id() { cat /proc/sys/kernel/random/boot_id 2>/dev/null; }
 # must not be a reason to fail. Read the topmost mount ID for ownership checks.
 mount_id_at_tmp() {
   ( exec 9< "$DST" || exit 1
-    mid=$(awk '$1 == "mnt_id:" {print $2}' /proc/self/fdinfo/9 2>/dev/null)
+    # Explicit stdin duplication also keeps the directory descriptor visible
+    # to the external awk process on Android mksh.
+    mid=$(awk '$1 == "mnt_id:" {print $2}' /proc/self/fdinfo/0 <&9 2>/dev/null)
     [ -n "$mid" ] || exit 1
     awk -v id="$mid" '$1 == id && $5 == "/tmp" {print $1}' /proc/self/mountinfo
   )
@@ -92,10 +94,10 @@ record_mount() {
   rm -f "$tmp"; return 1
 }
 acquire_lock() {
-  exec 6> "$MODDIR/.bridge.flock" || return 1
-  if [ -x /system/bin/flock ]; then /system/bin/flock -n 6
-  elif [ -x /data/adb/magisk/busybox ]; then /data/adb/magisk/busybox flock -n 6
-  else flock -n 6; fi
+  exec 6<> "$MODDIR/.bridge.flock" || return 1
+  if [ -x /system/bin/flock ]; then /system/bin/flock -n 0 <&6
+  elif [ -x /data/adb/magisk/busybox ]; then /data/adb/magisk/busybox flock -n 0 <&6
+  else flock -n 0 <&6; fi
 }
 
 apply() {
