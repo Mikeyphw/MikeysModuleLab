@@ -4,7 +4,7 @@
  const base = '/system/bin/sh /data/adb/modules/mikeysmodulelab/control.sh ';
  const allowed = new Set(['ui-status','youtube on','youtube off','bridge on','bridge off','debug on','debug off','all on','all off','ui-bridge','ui-logs youtube','ui-logs bridge']);
  const ids = ['youtube','bridge','debug','allon','alloff','inspect','ytlog','bridgelog'];
- let state = null, busy = false, seq = 0;
+ let state = null, busy = false, seq = 0, wasHidden = document.hidden;
  function exec(action) {
    if (!allowed.has(action)) return Promise.reject(new Error('Unsupported action'));
    if (!window.ksu || typeof window.ksu.exec !== 'function') return Promise.reject(new Error('Open this page in a compatible root-manager WebUI and allow shell access.'));
@@ -18,8 +18,8 @@
  }
  function parse(raw) {
    const fields = Object.create(null);
-   for (const line of raw.trim().split(/\r?\n/)) { const match = /^([a-z]+)=([a-z0-9,]+)$/.exec(line); if (!match || Object.hasOwn(fields,match[1])) throw new Error('Invalid controller status'); fields[match[1]]=match[2]; }
-   const rules={settings:/^[01]{2}$/,valid:/^[01]$/,parent:/^[01]$/,debug:/^[01]$/,renderer:/^(skiagl|skiavk|unset|other|unknown)$/,running:/^(yes|no|unknown)$/,pids:/^(none|[1-9][0-9]*(,[1-9][0-9]*)*)$/,processcount:/^(0|[1-9][0-9]*)$/,boot:/^[01]$/};
+   for (const line of raw.trim().split(/\r?\n/)) { const match = /^([a-z]+)=([A-Za-z0-9,.-]+)$/.exec(line); if (!match || Object.hasOwn(fields,match[1])) throw new Error('Invalid controller status'); fields[match[1]]=match[2]; }
+   const rules={settings:/^[01]{2}$/,valid:/^[01]$/,parent:/^[01]$/,debug:/^[01]$/,renderer:/^(skiagl|skiavk|unset|other|unknown)$/,running:/^(yes|no|unknown)$/,pids:/^(none|[1-9][0-9]*(,[1-9][0-9]*)*)$/,processcount:/^(0|[1-9][0-9]*)$/,boot:/^[01]$/,version:/^(unknown|[0-9]+\.[0-9]+\.[0-9]+(?:[.-][A-Za-z0-9]+)*)$/};
    if (Object.keys(fields).length!==Object.keys(rules).length || Object.entries(rules).some(([k,r])=>!r.test(fields[k]||''))) throw new Error('Invalid controller status');
    const count=Number(fields.processcount), pids=fields.pids==='none'?[]:fields.pids.split(',');
    if(count!==pids.length || new Set(pids).size!==count || (fields.running==='yes')!==(count>0)) throw new Error('Inconsistent process status');
@@ -27,6 +27,7 @@
  }
  function controls() { for (const id of ids) $(id).disabled = busy || !state || (['youtube','bridge','debug','allon','alloff'].includes(id) && state.parent !== '1'); $('refresh').disabled=busy; }
  function render() {
+   $('version').textContent=state.version==='unknown'?'ROOT TOOLKIT':'ROOT TOOLKIT · '+state.version;
    $('count').textContent = (Number(state.settings[0])+Number(state.settings[1]))+' / 2';
    $('youtube').setAttribute('aria-checked',String(state.settings[0]==='1'));
    $('bridge').setAttribute('aria-checked',String(state.settings[1]==='1'));
@@ -39,14 +40,18 @@
  async function refresh() { state=parse(await exec('ui-status')); render(); }
  async function run(action,detail) {
    if(busy) return; busy=true; controls(); $('status').textContent=action?'Applying request…':'Refreshing…';
-   try { if(action){const result=await exec(action); if(detail){$('detailtitle').textContent=detail;$('output').textContent=result||'No output.';$('details').hidden=false;}} await refresh(); }
-   catch(e){state=null;$('running').textContent='Unknown';$('pids').textContent='Status unavailable';$('renderer').textContent='Unknown';$('status').textContent=String(e.message||e);}
+   try {
+     let actionError=null;
+     if(action){try {const result=await exec(action); if(detail){$('detailtitle').textContent=detail;$('output').textContent=result||'No output.';$('details').hidden=false;}} catch(e){actionError=e;}}
+     try {await refresh();} catch(e){if(actionError) throw new Error(String(actionError.message||actionError)+'; refresh failed: '+String(e.message||e)); throw e;}
+     if(actionError) $('status').textContent=String(actionError.message||actionError);
+   } catch(e){state=null;$('count').textContent='— / 2';$('running').textContent='Unknown';$('pids').textContent='Status unavailable';$('renderer').textContent='Unknown';$('status').textContent=String(e.message||e);}
    finally {busy=false;controls();}
  }
  for(const id of ['youtube','bridge','debug']) $(id).addEventListener('click',()=>{if(state)run(id+' '+($(id).getAttribute('aria-checked')==='true'?'off':'on'));});
  $('allon').addEventListener('click',()=>run('all on'));$('alloff').addEventListener('click',()=>run('all off'));$('refresh').addEventListener('click',()=>run());
  $('inspect').addEventListener('click',()=>run('ui-bridge','Bridge inspection'));$('ytlog').addEventListener('click',()=>run('ui-logs youtube','YouTube logs'));$('bridgelog').addEventListener('click',()=>run('ui-logs bridge','Bridge logs'));$('close').addEventListener('click',()=>{$('details').hidden=true;});
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)run();});
- setInterval(()=>{if(!document.hidden && !busy)run();}, 2000);
+ document.addEventListener('visibilitychange',()=>{const returned=wasHidden&&!document.hidden;wasHidden=document.hidden;if(returned&&!busy)run();});
+ // No periodic root requests: background daemon owns process monitoring.
  run();
 })();

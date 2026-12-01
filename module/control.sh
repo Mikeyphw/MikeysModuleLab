@@ -41,7 +41,8 @@ case "${1:-status}" in
         yt_probe || :
         running=$yt_running
         boot=$(getprop sys.boot_completed); [ "$boot" = 1 ] || boot=0
-        printf 'settings=%s\nvalid=%s\nparent=%s\ndebug=%s\nrenderer=%s\nrunning=%s\npids=%s\nprocesscount=%s\nboot=%s\n' "$settings" "$valid" "$parent" "$debug" "$renderer" "$running" "${yt_pids:-none}" "$yt_count" "$boot"
+        version=$(awk -F= '$1=="version" {n++; v=$2} END{if(n==1 && v ~ /^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9]+)*$/) print v; else print "unknown"}' "$MODDIR/module.prop") || version=unknown
+        printf 'settings=%s\nvalid=%s\nparent=%s\ndebug=%s\nrenderer=%s\nrunning=%s\npids=%s\nprocesscount=%s\nboot=%s\nversion=%s\n' "$settings" "$valid" "$parent" "$debug" "$renderer" "$running" "${yt_pids:-none}" "$yt_count" "$boot" "$version"
         exit 0;;
     ui-bridge)
         [ "$#" = 1 ] || exit 2
@@ -62,8 +63,10 @@ if ! command -v flock >/dev/null 2>&1; then
     fi
     echo 'flock unavailable; cannot safely update toggles.' >&2; exit 1
 fi
-exec 8> "$MODDIR/.control.lock" || exit 1
-flock -x 8 || exit 1
+exec 8<> "$MODDIR/.control.lock" || exit 1
+# Android mksh can mark persistent descriptors close-on-exec. Pass the
+# same open file description through stdin, which survives exec.
+flock -x 0 <&8 || exit 1
 if [ "${1:-}" = debug ]; then
     [ "$#" = 2 ] || exit 2
     case "$2" in
