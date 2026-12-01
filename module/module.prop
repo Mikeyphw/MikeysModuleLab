@@ -1,6 +1,7 @@
 id=mikeysmodulelab
 name=MikeysModuleLab
-version=1.2.0
-versionCode=120
+version=1.2.1
+versionCode=121
 author=Mikey
 description=YouTube Graphics: ON | Termux /tmp Bridge: ON | WebUI / Action
+updateJson=https://github.com/Mikeyphw/MikeysModuleLab/releases/latest/download/update.json
