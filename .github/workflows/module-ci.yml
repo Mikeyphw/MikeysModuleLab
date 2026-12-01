@@ -1,0 +1,28 @@
+name: Module CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check-build:
+    name: Module checks and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install shell test runtime
+        run: sudo apt-get update && sudo apt-get install -y busybox
+      - name: Validate and build exact module package
+        run: python3 scripts/check.py
+      - name: Upload verified installation ZIP and checksum
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: MikeysModuleLab
+          path: |
+            dist/*.zip
+            dist/*.zip.sha256
+          if-no-files-found: error

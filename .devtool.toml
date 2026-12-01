@@ -1,0 +1,31 @@
+# Native Devtool command runner: this is a root module, not an APK.
+[project]
+runner = "command"
+platform = "android"
+build_command = "python3 scripts/build.py"
+test_command = "python3 scripts/check.py"
+package_command = "python3 scripts/check.py"
+
+[workspace]
+default_target = "modulelab"
+
+[targets.modulelab]
+runner = "command"
+platform = "android"
+root = "."
+execution_environment = "auto"
+build_command = "python3 scripts/build.py"
+test_command = "python3 scripts/check.py"
+package_command = "python3 scripts/check.py"
+
+[artifacts]
+directories = ["dist"]
+patterns = ["*.zip"]
+recursive = false
+
+[[test]]
+id = "module-package"
+name = "Exact module package checks"
+runner = "command"
+command = ["python3", "scripts/check.py"]
+timeout_seconds = 120

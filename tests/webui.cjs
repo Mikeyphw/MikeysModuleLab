@@ -1,0 +1,10 @@
+'use strict';
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const source=fs.readFileSync(process.argv[2],'utf8');
+const nodes=new Map(),commands=[];
+const get=id=>{if(!nodes.has(id))nodes.set(id,{attrs:{},handlers:{},setAttribute(k,v){this.attrs[k]=v},getAttribute(k){return this.attrs[k]},addEventListener(k,v){this.handlers[k]=v}});return nodes.get(id)};
+let status='settings=11\nvalid=1\nparent=1\ndebug=0\nrenderer=skiagl\nrunning=yes\npids=12,13\nprocesscount=2\nboot=1\n';
+const window={};window.ksu={exec(command,opts,cb){commands.push(command);window[cb](0,command.endsWith('ui-status')?status:'ok','')}};
+const context={window,document:{getElementById:get,addEventListener(){},hidden:false},setTimeout,clearTimeout,setInterval(){},console};
+const tick=()=>new Promise(r=>setImmediate(r));
+(async()=>{vm.runInNewContext(source,context);await tick();assert.equal(get('running').textContent,'Running');assert.equal(get('pids').textContent,'2 · PID 12, 13');get('youtube').handlers.click();await tick();assert.ok(commands.some(c=>c.endsWith('youtube off')));status=status.replace('running=yes','running=no').replace('pids=12,13','pids=none').replace('processcount=2','processcount=0');get('refresh').handlers.click();await tick();assert.equal(get('running').textContent,'Not running');status=status.replace('running=no','running=unknown');get('refresh').handlers.click();await tick();assert.equal(get('running').textContent,'Unknown');status=status.replace('processcount=0','processcount=9');get('refresh').handlers.click();await tick();assert.equal(get('status').textContent,'Inconsistent process status');assert.equal(get('youtube').disabled,true);console.log('WebUI status, toggle and invalid-state checks passed')})().catch(e=>{console.error(e);process.exitCode=1});
